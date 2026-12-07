@@ -22,9 +22,19 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .chip { font-family: system-ui, sans-serif; font-size: 13.5px; background: #fff3d6; border: 1px solid #e8c87a; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
   #timer { font-family: system-ui, sans-serif; font-size: 14px; color: #7a2e0e; margin-top: 14px; min-height: 22px; font-weight: 600; }
-  #answerWrap { max-width: 720px; margin: 18px auto 0; background: #fff; border: 1px solid #eadfc6; border-radius: 12px; padding: 20px; text-align: left; display: none; white-space: pre-wrap; }
+  #answerWrap { max-width: 720px; margin: 18px auto 0; background: #fff; border: 1px solid #eadfc6; border-radius: 12px; padding: 20px; text-align: left; display: none; }
   #answerWrap h3 { font-family: system-ui, sans-serif; color: #7a2e0e; margin-bottom: 10px; }
   #answer { font-size: 17px; }
+  #answer h2 { font-size: 22px; color: #7a2e0e; margin: 18px 0 8px; font-family: system-ui, sans-serif; }
+  #answer h3 { font-size: 20px; color: #7a2e0e; margin: 16px 0 8px; }
+  #answer h4 { font-size: 18px; color: #7a2e0e; margin: 14px 0 6px; }
+  #answer p { margin: 0 0 10px; }
+  #answer ul, #answer ol { margin: 0 0 10px 22px; }
+  #answer li { margin-bottom: 4px; }
+  #answer blockquote { border-left: 4px solid #e8c87a; background: #fff8ec; padding: 10px 14px; margin: 0 0 12px; }
+  #answer blockquote p { margin: 0 0 6px; }
+  #answer hr { border: none; border-top: 1px solid #eadfc6; margin: 16px 0; }
+  #answer code { background: #fff3d6; padding: 1px 5px; border-radius: 4px; font-size: 15px; }
   .actions { display: none; gap: 10px; margin-top: 16px; }
   .actions button { background: #fff; color: #7a2e0e; border: 1.5px solid #c98a1b; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .actions button:hover { background: #fff3d6; }
@@ -85,18 +95,70 @@ function shareAnswer(){
     alert('शेयर नहीं हो पाया, जवाब कॉपी कर लिया है।');
   }
 }
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function inlineMd(s){
+  s = escapeHtml(s);
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return s;
+}
+function renderMarkdown(md){
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  let html = '', inUl = false, inOl = false;
+  const closeLists = () => { if(inUl){ html += '</ul>'; inUl = false; } if(inOl){ html += '</ol>'; inOl = false; } };
+  for(let idx = 0; idx < lines.length; idx++){
+    let line = lines[idx];
+    const t = line.trim();
+    if(!t){ closeLists(); continue; }
+    if(/^---+$/.test(t) || /^\*\*\*+$/.test(t)){ closeLists(); html += '<hr>'; continue; }
+    const hm = t.match(/^(#{1,6})\s+(.*)$/);
+    if(hm){ closeLists(); const lv = Math.max(2, Math.min(hm[1].length, 4)); html += '<h' + lv + '>' + inlineMd(hm[2]) + '</h' + lv + '>'; continue; }
+    if(/^&gt;/.test(escapeHtml(t)) || t.startsWith('>')){
+      closeLists();
+      const q = [];
+      while(idx < lines.length && lines[idx].trim().startsWith('>')){ q.push(lines[idx].trim().replace(/^>\s?/, '').replace(/^#{1,6}\s+/, '')); idx++; }
+      idx--;
+      html += '<blockquote>' + q.filter(x => x.trim()).map(x => '<p>' + inlineMd(x) + '</p>').join('') + '</blockquote>';
+      continue;
+    }
+    const lm = t.match(/^[-*+]\s+(.*)$/);
+    if(lm){ if(inOl) closeLists(); if(!inUl){ html += '<ul>'; inUl = true; } html += '<li>' + inlineMd(lm[1]) + '</li>'; continue; }
+    const om = t.match(/^\d+[.)]\s+(.*)$/);
+    if(om){ if(inUl) closeLists(); if(!inOl){ html += '<ol>'; inOl = true; } html += '<li>' + inlineMd(om[1]) + '</li>'; continue; }
+    closeLists();
+    html += '<p>' + inlineMd(t) + '</p>';
+  }
+  closeLists();
+  return html;
+}
+function cleanAnswer(text){
+  const offer = /would you like|shall i|do you want|can i create|want me to|let me know if|interested in|क्या आप चाहते|क्या मैं|क्या आपको चाहिए|क्या आप चाहेंगे/i;
+  let t = text.trim();
+  for(let k = 0; k < 3; k++){
+    const parts = t.split(/\n\s*\n/);
+    const last = parts[parts.length - 1].trim();
+    if(offer.test(last) || last.startsWith('🧩') || last.startsWith('💡') || last.startsWith('❓')){
+      parts.pop(); t = parts.join('\n\n').trim(); continue;
+    }
+    const lines = t.split('\n');
+    if(offer.test(lines[lines.length - 1] || '')){ lines.pop(); t = lines.join('\n').trim(); continue; }
+    break;
+  }
+  return t.replace(/\n\s*---+\s*$/, '').trim();
+}
 function typeAnswer(text){
+  text = cleanAnswer(text);
   const el = document.getElementById('answer');
   document.getElementById('answerWrap').style.display = 'block';
   document.getElementById('answerActions').style.display = 'none';
-  el.textContent = '';
+  el.innerHTML = '';
   let i = 0;
   const step = () => {
-    const chunk = text.slice(i, i + 3);
-    i += 3;
-    el.textContent += chunk;
-    if (i < text.length) setTimeout(step, 12);
-    else { const c = document.createElement('span'); c.className='cursor'; c.textContent='\u00a0'; document.getElementById('answerActions').style.display = 'flex'; }
+    i = Math.min(i + 24, text.length);
+    el.innerHTML = renderMarkdown(text.slice(0, i)) + '<span class="cursor">&nbsp;</span>';
+    if (i < text.length) setTimeout(step, 10);
+    else { el.innerHTML = renderMarkdown(text); document.getElementById('answerActions').style.display = 'flex'; }
   };
   step();
   document.getElementById('answerWrap').scrollIntoView({behavior:'smooth', block:'nearest'});
