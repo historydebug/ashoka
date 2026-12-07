@@ -25,16 +25,27 @@
   #answerWrap { max-width: 720px; margin: 18px auto 0; background: #fff; border: 1px solid #eadfc6; border-radius: 12px; padding: 20px; text-align: left; display: none; }
   #answerWrap h3 { font-family: system-ui, sans-serif; color: #7a2e0e; margin-bottom: 10px; }
   #answer { font-size: 17px; }
-  #answer h2 { font-size: 22px; color: #7a2e0e; margin: 18px 0 8px; font-family: system-ui, sans-serif; }
-  #answer h3 { font-size: 20px; color: #7a2e0e; margin: 16px 0 8px; }
-  #answer h4 { font-size: 18px; color: #7a2e0e; margin: 14px 0 6px; }
-  #answer p { margin: 0 0 10px; }
-  #answer ul, #answer ol { margin: 0 0 10px 22px; }
-  #answer li { margin-bottom: 4px; }
-  #answer blockquote { border-left: 4px solid #e8c87a; background: #fff8ec; padding: 10px 14px; margin: 0 0 12px; }
-  #answer blockquote p { margin: 0 0 6px; }
-  #answer hr { border: none; border-top: 1px solid #eadfc6; margin: 16px 0; }
   #answer code { background: #fff3d6; padding: 1px 5px; border-radius: 4px; font-size: 15px; }
+  .faq-a h2, #answer h2 { font-size: 22px; color: #7a2e0e; margin: 18px 0 8px; font-family: system-ui, sans-serif; }
+  .faq-a h3, #answer h3 { font-size: 20px; color: #7a2e0e; margin: 16px 0 8px; }
+  .faq-a h4, #answer h4 { font-size: 18px; color: #7a2e0e; margin: 14px 0 6px; }
+  .faq-a p, #answer p { margin: 0 0 10px; }
+  .faq-a ul, .faq-a ol, #answer ul, #answer ol { margin: 0 0 10px 22px; }
+  .faq-a li, #answer li { margin-bottom: 4px; }
+  .faq-a blockquote, #answer blockquote { border-left: 4px solid #e8c87a; background: #fff8ec; padding: 10px 14px; margin: 0 0 12px; }
+  .faq-a blockquote p, #answer blockquote p { margin: 0 0 6px; }
+  .faq-a hr, #answer hr { border: none; border-top: 1px solid #eadfc6; margin: 16px 0; }
+  .faq-a code, #answer code { background: #fff3d6; padding: 1px 5px; border-radius: 4px; font-size: 15px; }
+  .faq { max-width: 720px; margin: 18px auto 0; background: #fff; border: 1px solid #eadfc6; border-radius: 12px; text-align: left; overflow: hidden; }
+  .faq-head { font-family: system-ui, sans-serif; font-weight: 700; font-size: 17px; color: #7a2e0e; padding: 16px 20px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .faq-head .arrow { transition: transform .2s; }
+  .faq.open .faq-head .arrow { transform: rotate(180deg); }
+  .faq-list { display: none; border-top: 1px solid #eadfc6; }
+  .faq.open .faq-list { display: block; }
+  .faq-q { width: 100%; text-align: left; background: #fff; color: #2b2118; border: none; border-bottom: 1px solid #f0e6cf; padding: 13px 20px; font-size: 16px; font-weight: 600; font-family: system-ui, sans-serif; cursor: pointer; border-radius: 0; white-space: normal; line-height: 1.5; }
+  .faq-q:hover { background: #fff8ec; }
+  .faq-a { display: none; padding: 16px 20px; border-bottom: 1px solid #f0e6cf; font-size: 16px; background: #fffdf6; }
+  .faq-a.open { display: block; }
   .actions { display: none; gap: 10px; margin-top: 16px; }
   .actions button { background: #fff; color: #7a2e0e; border: 1.5px solid #c98a1b; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   .actions button:hover { background: #fff3d6; }
@@ -65,10 +76,46 @@
     </div>
     <div id="timer"></div>
   </div>
+  <div class="faq" id="faqBox" style="display:none">
+    <div class="faq-head" onclick="toggleFaq()"><span>ज्यादा पूछे गए प्रश्न</span><span class="arrow">▼</span></div>
+    <div class="faq-list" id="faqList"></div>
+  </div>
   <div id="answerWrap"><h3>जवाब</h3><div id="answer"></div><div class="actions" id="answerActions"><button onclick="copyAnswer()" id="copyBtn">कॉपी करो</button><button onclick="shareAnswer()" id="shareBtn">शेयर करो</button></div></div>
 </div>
 <script>
 const BACKEND_URL = "https://ashoka-qa.onrender.com";
+let FAQ = [];
+function normQ(s){ return s.trim().toLowerCase().replace(/[?।!.,\s]+/g, ' ').trim(); }
+async function loadFaq(){
+  try {
+    const res = await fetch('faq.json');
+    const data = await res.json();
+    if(!Array.isArray(data) || !data.length) return;
+    FAQ = data;
+    const list = document.getElementById('faqList');
+    list.innerHTML = '';
+    data.forEach((item, i) => {
+      const b = document.createElement('button');
+      b.className = 'faq-q';
+      b.textContent = item.q;
+      b.onclick = () => toggleFaqItem(i);
+      const d = document.createElement('div');
+      d.className = 'faq-a';
+      d.id = 'faq-a-' + i;
+      d.innerHTML = renderMarkdown(cleanAnswer(item.a));
+      list.appendChild(b); list.appendChild(d);
+    });
+    document.getElementById('faqBox').style.display = 'block';
+  } catch(e) {}
+}
+function toggleFaq(){ document.getElementById('faqBox').classList.toggle('open'); }
+function toggleFaqItem(i){
+  const el = document.getElementById('faq-a-' + i);
+  const was = el.classList.contains('open');
+  document.querySelectorAll('.faq-a.open').forEach(x => x.classList.remove('open'));
+  if(!was) el.classList.add('open');
+}
+loadFaq();
 const MESSAGES = ["स्रोत पढ़ रहा है...", "अभिलेख देख रहा है...", "जवाब लिख रहा है...", "थोड़ा सब्र करो, जवाब तैयार हो रहा है..."];
 function fillQ(el){ document.getElementById('q').value = el.textContent; document.getElementById('q').focus(); }
 function copyAnswer(){
@@ -166,6 +213,8 @@ function typeAnswer(text){
 async function ask(){
   const q = document.getElementById('q').value.trim();
   if(!q){ alert('पहले सवाल लिखो।'); return; }
+  const hit = FAQ.find(item => normQ(item.q) === normQ(q));
+  if(hit){ typeAnswer(hit.a); return; }
   if(BACKEND_URL.includes('YOUR-RENDER-URL')){
     alert('सर्वर अभी तैयार नहीं है। थोड़ी देर बाद दोबारा कोशिश करो।');
     return;
