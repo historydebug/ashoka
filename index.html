@@ -25,6 +25,9 @@
   #answerWrap { max-width: 720px; margin: 18px auto 0; background: #fff; border: 1px solid #eadfc6; border-radius: 12px; padding: 20px; text-align: left; display: none; white-space: pre-wrap; }
   #answerWrap h3 { font-family: system-ui, sans-serif; color: #7a2e0e; margin-bottom: 10px; }
   #answer { font-size: 17px; }
+  .actions { display: none; gap: 10px; margin-top: 16px; }
+  .actions button { background: #fff; color: #7a2e0e; border: 1.5px solid #c98a1b; padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .actions button:hover { background: #fff3d6; }
   .cursor { display: inline-block; width: 2px; background: #c98a1b; animation: blink 1s infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   .section { max-width: 860px; margin: 0 auto; padding: 24px 20px; }
@@ -36,7 +39,7 @@
 <body>
 <div class="topbar">सम्राट अशोक &middot; शिलालेख &middot; धम्म &middot; अहिंसा</div>
 <div class="hero">
-  <div style="font-size:44px">&#9774;</div>
+  <div style="font-size:44px">&#129442;</div>
   <h1>सम्राट अशोक को जानो</h1>
   <div class="box">
     <label for="q">अपना सवाल लिखो</label>
@@ -52,15 +55,40 @@
     </div>
     <div id="timer"></div>
   </div>
-  <div id="answerWrap"><h3>जवाब</h3><div id="answer"></div></div>
+  <div id="answerWrap"><h3>जवाब</h3><div id="answer"></div><div class="actions" id="answerActions"><button onclick="copyAnswer()" id="copyBtn">कॉपी करो</button><button onclick="shareAnswer()" id="shareBtn">शेयर करो</button></div></div>
 </div>
 <script>
 const BACKEND_URL = "https://ashoka-qa.onrender.com";
 const MESSAGES = ["स्रोत पढ़ रहा है...", "अभिलेख देख रहा है...", "जवाब लिख रहा है...", "थोड़ा सब्र करो, जवाब तैयार हो रहा है..."];
 function fillQ(el){ document.getElementById('q').value = el.textContent; document.getElementById('q').focus(); }
+function copyAnswer(){
+  const t = document.getElementById('answer').textContent;
+  const btn = document.getElementById('copyBtn');
+  function done(){ btn.textContent = 'कॉपी हो गया'; setTimeout(() => { btn.textContent = 'कॉपी करो'; }, 2000); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done).catch(() => { fallbackCopy(t); done(); });
+  } else { fallbackCopy(t); done(); }
+}
+function fallbackCopy(t){
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+}
+function shareAnswer(){
+  const t = document.getElementById('answer').textContent;
+  if(navigator.share){
+    navigator.share({title: 'सम्राट अशोक को जानो', text: t}).catch(() => {});
+  } else {
+    copyAnswer();
+    alert('शेयर नहीं हो पाया, जवाब कॉपी कर लिया है।');
+  }
+}
 function typeAnswer(text){
   const el = document.getElementById('answer');
   document.getElementById('answerWrap').style.display = 'block';
+  document.getElementById('answerActions').style.display = 'none';
   el.textContent = '';
   let i = 0;
   const step = () => {
@@ -68,7 +96,7 @@ function typeAnswer(text){
     i += 3;
     el.textContent += chunk;
     if (i < text.length) setTimeout(step, 12);
-    else { const c = document.createElement('span'); c.className='cursor'; c.textContent='\u00a0'; }
+    else { const c = document.createElement('span'); c.className='cursor'; c.textContent='\u00a0'; document.getElementById('answerActions').style.display = 'flex'; }
   };
   step();
   document.getElementById('answerWrap').scrollIntoView({behavior:'smooth', block:'nearest'});
@@ -103,6 +131,7 @@ async function ask(){
     if(data.ok && data.answer){ typeAnswer(data.answer); }
     else {
       document.getElementById('answerWrap').style.display = 'block';
+      document.getElementById('answerActions').style.display = 'none';
       document.getElementById('answer').textContent = 'जवाब नहीं मिला। सर्वर बंद है या लॉगिन खत्म हो गया है। थोड़ी देर बाद दोबारा कोशिश करो।';
     }
   } catch(e) {
@@ -110,6 +139,7 @@ async function ask(){
     timer.textContent = '';
     btn.disabled = false; btn.textContent = 'पूछो \u2192';
     document.getElementById('answerWrap').style.display = 'block';
+    document.getElementById('answerActions').style.display = 'none';
     document.getElementById('answer').textContent = 'सर्वर से जुड़ नहीं पाया। सर्वर सो रहा होगा, 1 मिनट बाद दोबारा कोशिश करो।';
   }
 }
