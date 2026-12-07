@@ -225,11 +225,13 @@ async function ask(){
   document.getElementById('answerWrap').style.display = 'none';
   const start = Date.now();
   let mi = 0;
+  let ticks = 0;
   timer.textContent = MESSAGES[0] + ' 0s';
   const iv = setInterval(() => {
-    mi = (mi + 1) % MESSAGES.length;
+    ticks++;
+    if (ticks % 5 === 0) mi = (mi + 1) % MESSAGES.length;
     timer.textContent = MESSAGES[mi] + ' ' + Math.floor((Date.now()-start)/1000) + 's';
-  }, 3000);
+  }, 1000);
   try {
     const res = await fetch(BACKEND_URL.replace(/\/$/, '') + '/ask', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
